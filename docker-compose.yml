@@ -1,0 +1,87 @@
+version: "3.9"
+
+services:
+  l4:
+    build:
+      context: .
+      target: l4-control
+    privileged: true
+    cap_add:
+      - NET_ADMIN
+    sysctls:
+      - net.ipv4.ip_forward=1
+    environment:
+      CONTROL_PLANE_ADDR: ":9090"
+      VIRTUAL_IP: "172.20.0.2"
+      VIRTUAL_PORT: "80"
+      VIRTUAL_PROTOCOL: "tcp"
+      SCHEDULER: "rr"
+      BOOTSTRAP_TARGETS: "backend-1=backend1:8080,backend-2=backend2:8080,backend-3=backend3:8080"
+    ports:
+      - "9090:9090"
+      - "8080:80"
+    depends_on:
+      - backend1
+      - backend2
+      - backend3
+    networks:
+      l4net:
+        ipv4_address: 172.20.0.2
+
+  backend1:
+    build:
+      context: .
+      target: backend
+    environment:
+      BACKEND_ID: backend-1
+      BACKEND_PORT: "8080"
+    networks:
+      l4net:
+        ipv4_address: 172.20.0.11
+        aliases:
+          - backend
+
+  backend2:
+    build:
+      context: .
+      target: backend
+    environment:
+      BACKEND_ID: backend-2
+      BACKEND_PORT: "8080"
+    networks:
+      l4net:
+        ipv4_address: 172.20.0.12
+        aliases:
+          - backend
+
+  backend3:
+    build:
+      context: .
+      target: backend
+    environment:
+      BACKEND_ID: backend-3
+      BACKEND_PORT: "8080"
+    networks:
+      l4net:
+        ipv4_address: 172.20.0.13
+        aliases:
+          - backend
+
+  netshoot:
+    image: nicolaka/netshoot
+    depends_on:
+      - l4
+    entrypoint:
+      - /bin/sh
+      - -c
+      - sleep infinity
+    networks:
+      l4net:
+        ipv4_address: 172.20.0.30
+
+networks:
+  l4net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
